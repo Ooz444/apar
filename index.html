@@ -1,0 +1,1526 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>APAR GEDUNG DITJEN AHU - Sistem Inspeksi K3 & QR Digital</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- QRious untuk Generator QR Code Lokal Tajam (Level H + Quiet Zone Putih) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+    <!-- Html5-QRCode untuk Scan Kamera Nyata & Scan Gambar Galeri -->
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        brand: {
+                            red: '#DC2626',
+                            darkred: '#B91C1C',
+                            dark: '#0F172A',
+                            navy: '#1E293B',
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #F1F5F9;
+        }
+        @keyframes scanLaser {
+            0% { top: 8%; }
+            50% { top: 88%; }
+            100% { top: 8%; }
+        }
+        .scanner-laser {
+            position: absolute;
+            left: 8%;
+            right: 8%;
+            height: 3px;
+            background: #EF4444;
+            box-shadow: 0 0 12px 3px rgba(239, 68, 68, 0.85);
+            animation: scanLaser 2s infinite ease-in-out;
+            border-radius: 999px;
+        }
+        @keyframes scanSuccessFlash {
+            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.9); border-color: #10B981; }
+            50% { box-shadow: 0 0 0 14px rgba(16, 185, 129, 0.2); border-color: #10B981; }
+            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+        .scan-success-ring { animation: scanSuccessFlash 0.65s ease-out; }
+        #qr-reader video {
+            width: 100% !important;
+            height: 100% !important;
+            object-fit: cover !important;
+            border-radius: 0.75rem;
+        }
+        @media print {
+            body * { visibility: hidden; }
+            #print-area, #print-area * { visibility: visible; }
+            #print-area {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                background: #FFFFFF !important;
+                color: #000000 !important;
+                padding: 12px;
+            }
+            .no-print { display: none !important; }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Toast Container (Pengganti alert) -->
+    <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- HEADER RESMI -->
+    <header class="bg-brand-dark text-white shadow-lg border-b-4 border-brand-red no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div class="flex items-center gap-3.5">
+                    <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-brand-red flex items-center justify-center shadow-inner border border-red-400/40 shrink-0">
+                        <i data-lucide="flame" class="w-7 h-7 sm:w-8 sm:h-8 text-white"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-400/30 rounded">
+                                K3 • GitHub Pages Ready
+                            </span>
+                            <span id="qr-mode-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                                <span id="qr-mode-badge-text">Deep Link Aktif</span>
+                            </span>
+                        </div>
+                        <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white mt-0.5">
+                            APAR GEDUNG DITJEN AHU
+                        </h1>
+                        <p class="text-xs sm:text-sm text-slate-300">
+                            Sistem Inspeksi Digital & Kartu Kendali K3 (1 Basement • 8 Lantai)
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Tombol Aksi Cepat Header -->
+                <div class="flex flex-wrap items-center gap-2 self-start md:self-center">
+                    <button type="button" id="btn-open-url-settings" class="bg-brand-navy hover:bg-slate-700 text-slate-100 px-3 py-2 rounded-xl border border-slate-600 text-xs font-semibold flex items-center gap-2 transition cursor-pointer">
+                        <i data-lucide="link" class="w-4 h-4 text-amber-400"></i>
+                        <span>URL GitHub</span>
+                    </button>
+                    <button type="button" id="btn-open-profile" class="bg-brand-navy hover:bg-slate-700 text-slate-100 px-3 py-2 rounded-xl border border-slate-600 text-xs font-medium flex items-center gap-2 transition cursor-pointer">
+                        <i data-lucide="shield-check" class="w-4 h-4 text-emerald-400"></i>
+                        <div class="text-left leading-tight">
+                            <span id="header-officer-name" class="block font-bold text-white text-xs">Petugas K3</span>
+                            <span id="header-officer-role" class="block text-[10px] text-slate-300">Tim K3 Gedung</span>
+                        </div>
+                    </button>
+                    <button type="button" id="btn-quick-scan" class="bg-brand-red hover:bg-brand-darkred active:scale-95 transition text-white font-bold px-4 py-2.5 rounded-xl shadow-md flex items-center gap-2 text-xs sm:text-sm cursor-pointer">
+                        <i data-lucide="scan-line" class="w-4 h-4"></i>
+                        <span>Scan QR</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- NAVIGASI TAB -->
+    <nav class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex space-x-1 sm:space-x-2 overflow-x-auto py-2" role="tablist">
+                <button type="button" data-tab="dashboard" class="nav-tab-btn flex items-center gap-2 px-3.5 py-2.5 rounded-xl font-semibold text-xs sm:text-sm whitespace-nowrap transition cursor-pointer bg-brand-dark text-white">
+                    <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+                    <span>Dashboard</span>
+                </button>
+                <button type="button" data-tab="stickers" class="nav-tab-btn flex items-center gap-2 px-3.5 py-2.5 rounded-xl font-semibold text-xs sm:text-sm whitespace-nowrap transition cursor-pointer text-slate-600 hover:bg-slate-100">
+                    <i data-lucide="qr-code" class="w-4 h-4"></i>
+                    <span>Cetak Stiker QR</span>
+                </button>
+                <button type="button" data-tab="scanner" class="nav-tab-btn flex items-center gap-2 px-3.5 py-2.5 rounded-xl font-semibold text-xs sm:text-sm whitespace-nowrap transition cursor-pointer text-slate-600 hover:bg-slate-100">
+                    <i data-lucide="camera" class="w-4 h-4"></i>
+                    <span>Scan QR / Barcode</span>
+                </button>
+                <button type="button" data-tab="history" class="nav-tab-btn flex items-center gap-2 px-3.5 py-2.5 rounded-xl font-semibold text-xs sm:text-sm whitespace-nowrap transition cursor-pointer text-slate-600 hover:bg-slate-100">
+                    <i data-lucide="history" class="w-4 h-4"></i>
+                    <span>Riwayat & Ekspor</span>
+                </button>
+                <button type="button" data-tab="manage" class="nav-tab-btn flex items-center gap-2 px-3.5 py-2.5 rounded-xl font-semibold text-xs sm:text-sm whitespace-nowrap transition cursor-pointer text-slate-600 hover:bg-slate-100">
+                    <i data-lucide="settings-2" class="w-4 h-4"></i>
+                    <span>Kelola Unit</span>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- KONTEN UTAMA -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 no-print">
+
+        <!-- TAB 1: DASHBOARD -->
+        <section id="tab-dashboard" class="tab-panel space-y-6">
+            <!-- KPI Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white rounded-2xl p-4 shadow-xs border border-slate-200 flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Unit APAR</p>
+                        <p id="stat-total" class="text-3xl font-extrabold text-brand-dark mt-1">0</p>
+                    </div>
+                    <div class="w-12 h-12 rounded-xl bg-slate-100 text-brand-dark flex items-center justify-center">
+                        <i data-lucide="layers" class="w-6 h-6"></i>
+                    </div>
+                </div>
+                <div class="bg-white rounded-2xl p-4 shadow-xs border border-emerald-200 flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold text-emerald-700 uppercase tracking-wider">Kondisi Baik</p>
+                        <p id="stat-baik" class="text-3xl font-extrabold text-emerald-600 mt-1">0</p>
+                    </div>
+                    <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                        <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+                    </div>
+                </div>
+                <div class="bg-white rounded-2xl p-4 shadow-xs border border-amber-200 flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold text-amber-700 uppercase tracking-wider">Perlu Tindak Lanjut</p>
+                        <p id="stat-perhatian" class="text-3xl font-extrabold text-amber-600 mt-1">0</p>
+                    </div>
+                    <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                        <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                    </div>
+                </div>
+                <div class="bg-white rounded-2xl p-4 shadow-xs border border-slate-200 flex flex-col justify-center">
+                    <div class="flex items-center justify-between text-xs font-semibold text-slate-600 mb-1.5">
+                        <span>Sudah Dicek Bulan Ini</span>
+                        <span id="stat-progress-text" class="font-extrabold text-brand-dark">0%</span>
+                    </div>
+                    <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
+                        <div id="stat-progress-bar" class="h-full bg-gradient-to-r from-amber-500 to-emerald-500 rounded-full transition-all duration-500" style="width:0%;"></div>
+                    </div>
+                    <p id="stat-progress-sub" class="text-[11px] text-slate-500 mt-1.5">0 dari 0 unit diperiksa</p>
+                </div>
+            </div>
+
+            <!-- Grafik Ringkas per Lantai -->
+            <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                    <div>
+                        <h2 class="text-sm font-bold text-brand-dark">Ringkasan Kondisi APAR per Lantai</h2>
+                        <p class="text-xs text-slate-500">Distribusi unit Baik, Perlu Perhatian, dan Rusak (Basement s/d Lantai 8)</p>
+                    </div>
+                    <div class="flex items-center gap-3 text-[11px] font-semibold">
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-500"></span>Baik</span>
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-amber-400"></span>Perhatian</span>
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-red-500"></span>Rusak</span>
+                    </div>
+                </div>
+                <div id="floor-chart-container" class="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-3"></div>
+            </div>
+
+            <!-- Filter & Pencarian -->
+            <div class="bg-white rounded-2xl p-4 shadow-xs border border-slate-200 flex flex-col md:flex-row gap-3">
+                <select id="dash-filter-floor" class="md:w-52 rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-800 focus:border-brand-dark focus:outline-none">
+                    <option value="ALL">Semua Lantai (B1 - Lt. 8)</option>
+                    <option value="Basement (B1)">Basement (B1)</option>
+                    <option value="Lantai 1">Lantai 1</option>
+                    <option value="Lantai 2">Lantai 2</option>
+                    <option value="Lantai 3">Lantai 3</option>
+                    <option value="Lantai 4">Lantai 4</option>
+                    <option value="Lantai 5">Lantai 5</option>
+                    <option value="Lantai 6">Lantai 6</option>
+                    <option value="Lantai 7">Lantai 7</option>
+                    <option value="Lantai 8">Lantai 8</option>
+                </select>
+                <select id="dash-filter-status" class="md:w-52 rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-800 focus:border-brand-dark focus:outline-none">
+                    <option value="ALL">Semua Status Kondisi</option>
+                    <option value="Baik">Baik (Siap Pakai)</option>
+                    <option value="Perlu Perhatian">Perlu Perhatian</option>
+                    <option value="Rusak">Rusak / Kadaluarsa</option>
+                </select>
+                <div class="relative flex-1">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="dash-search" placeholder="Cari kode APAR (misal: AHU-LT1) atau lokasi spesifik..." class="w-full rounded-xl border border-slate-300 pl-10 pr-4 py-2.5 text-sm focus:border-brand-dark focus:outline-none">
+                </div>
+            </div>
+
+            <!-- Grid Kartu APAR -->
+            <div id="dashboard-units-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- TAB 2: CETAK STIKER QR -->
+        <section id="tab-stickers" class="tab-panel hidden space-y-5">
+            <div class="bg-white rounded-2xl shadow-xs border border-slate-200 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div>
+                    <h2 class="font-bold text-base text-brand-dark">Generator Stiker QR Code (Deep Link GitHub Pages)</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">
+                        QR kontras tinggi (<code>#000000</code> di atas <code>#FFFFFF</code>, quiet zone 20px, Level H). Saat discan kamera bawaan HP (iOS/Android), langsung membuka form inspeksi unit terkait.
+                    </p>
+                    <p class="text-[11px] font-semibold text-emerald-700 mt-1 break-all">
+                        Target QR saat ini: <span id="sticker-base-url-preview" class="font-mono bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200"></span>
+                    </p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <select id="qr-filter-floor" class="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none">
+                        <option value="ALL">Semua Lantai</option>
+                        <option value="Basement (B1)">Basement (B1)</option>
+                        <option value="Lantai 1">Lantai 1</option>
+                        <option value="Lantai 2">Lantai 2</option>
+                        <option value="Lantai 3">Lantai 3</option>
+                        <option value="Lantai 4">Lantai 4</option>
+                        <option value="Lantai 5">Lantai 5</option>
+                        <option value="Lantai 6">Lantai 6</option>
+                        <option value="Lantai 7">Lantai 7</option>
+                        <option value="Lantai 8">Lantai 8</option>
+                    </select>
+                    <button type="button" id="btn-print-all-stickers" class="bg-brand-dark hover:bg-brand-navy text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition cursor-pointer">
+                        <i data-lucide="printer" class="w-4 h-4"></i>
+                        <span>Cetak Semua Stiker</span>
+                    </button>
+                </div>
+            </div>
+
+            <div id="qr-stickers-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- TAB 3: SCAN QR / BARCODE -->
+        <section id="tab-scanner" class="tab-panel hidden space-y-6">
+            <div class="max-w-xl mx-auto">
+                <div id="scanner-card-box" class="bg-white rounded-2xl shadow-xs border-2 border-slate-200 overflow-hidden transition-all">
+                    <div class="bg-brand-dark text-white px-5 py-4 flex items-center justify-between">
+                        <h2 class="font-bold text-sm sm:text-base flex items-center gap-2">
+                            <i data-lucide="scan-line" class="w-5 h-5 text-brand-red"></i>
+                            Pemindai QR & Barcode APAR
+                        </h2>
+                        <span id="cam-status-badge" class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-slate-700 text-slate-200">
+                            Kamera Siap
+                        </span>
+                    </div>
+                    <div class="p-5 space-y-4">
+                        <div class="relative bg-slate-900 rounded-xl overflow-hidden aspect-4/3 flex items-center justify-center border-2 border-slate-700">
+                            <div id="qr-reader" class="w-full h-full"></div>
+                            <div id="qr-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-center p-4 text-white bg-slate-900/95">
+                                <div class="w-36 h-36 border-2 border-emerald-400/80 rounded-2xl relative flex items-center justify-center mb-2.5">
+                                    <div class="scanner-laser"></div>
+                                    <i data-lucide="qr-code" class="w-14 h-14 text-white/30"></i>
+                                </div>
+                                <p class="text-xs font-medium text-slate-200">Arahkan kamera belakang ke stiker QR/Barcode tabung</p>
+                                <p class="text-[10px] text-slate-400 mt-1">Mendukung URL Deep Link, QR Code, Code 128, Code 39 & EAN-13</p>
+                            </div>
+                        </div>
+
+                        <div id="cam-feedback-msg" class="hidden text-xs rounded-xl p-3 border font-medium"></div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <button type="button" id="btn-start-cam" class="bg-brand-dark hover:bg-brand-navy text-white text-xs font-bold py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition cursor-pointer">
+                                <i data-lucide="video" class="w-4 h-4"></i> Mulai Kamera
+                            </button>
+                            <button type="button" id="btn-stop-cam" class="bg-red-600 hover:bg-red-700 text-white text-xs font-bold py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition cursor-pointer hidden">
+                                <i data-lucide="square" class="w-4 h-4"></i> Stop Kamera
+                            </button>
+                            <label for="qr-file-input" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition cursor-pointer text-center">
+                                <i data-lucide="image" class="w-4 h-4"></i> Upload Gambar / Galeri
+                            </label>
+                            <input type="file" id="qr-file-input" accept="image/*" class="hidden">
+                        </div>
+                        <div id="qr-file-reader-hidden" class="hidden"></div>
+
+                        <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-3">
+                            <p class="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+                                <i data-lucide="keyboard" class="w-4 h-4 text-amber-600"></i>
+                                Input Manual / Simulasi Scan Cepat:
+                            </p>
+                            <form id="form-manual-scan" class="flex gap-2">
+                                <input type="text" id="manual-scan-input" placeholder="Ketik kode / tempel URL (misal: AHU-B1-01)" class="flex-1 rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 focus:border-brand-dark focus:outline-none">
+                                <button type="submit" class="bg-brand-dark hover:bg-brand-navy text-white text-xs font-bold px-3.5 py-2 rounded-lg transition cursor-pointer shrink-0">Buka</button>
+                            </form>
+                            <div class="flex gap-2 pt-2 border-t border-amber-200/70">
+                                <select id="sim-scan-select" class="flex-1 rounded-lg border border-amber-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-800 focus:outline-none"></select>
+                                <button type="button" id="btn-sim-scan" class="bg-brand-red hover:bg-brand-darkred text-white text-xs font-bold px-3.5 py-2 rounded-lg transition cursor-pointer shrink-0">Scan Unit</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 4: RIWAYAT & EKSPOR -->
+        <section id="tab-history" class="tab-panel hidden space-y-6">
+            <div class="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 space-y-5">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+                    <div>
+                        <h2 class="text-lg font-bold text-brand-dark">Riwayat Inspeksi & Cadangan Data</h2>
+                        <p class="text-xs text-slate-500">Data tersimpan di browser (localStorage). Gunakan Backup/Restore JSON untuk memindahkan data antar perangkat.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="hist-filter-floor" class="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none">
+                            <option value="ALL">Semua Lantai</option>
+                            <option value="Basement (B1)">Basement (B1)</option>
+                            <option value="Lantai 1">Lantai 1</option>
+                            <option value="Lantai 2">Lantai 2</option>
+                            <option value="Lantai 3">Lantai 3</option>
+                            <option value="Lantai 4">Lantai 4</option>
+                            <option value="Lantai 5">Lantai 5</option>
+                            <option value="Lantai 6">Lantai 6</option>
+                            <option value="Lantai 7">Lantai 7</option>
+                            <option value="Lantai 8">Lantai 8</option>
+                        </select>
+                        <button type="button" id="btn-export-csv" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 transition cursor-pointer">
+                            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Export CSV
+                        </button>
+                        <button type="button" id="btn-backup-json" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 transition cursor-pointer">
+                            <i data-lucide="download" class="w-4 h-4"></i> Backup JSON
+                        </button>
+                        <label for="restore-json-input" class="bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 transition cursor-pointer">
+                            <i data-lucide="upload" class="w-4 h-4"></i> Restore JSON
+                        </label>
+                        <input type="file" id="restore-json-input" accept=".json,application/json" class="hidden">
+                        <button type="button" id="btn-print-report" class="bg-brand-dark hover:bg-brand-navy text-white text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 transition cursor-pointer">
+                            <i data-lucide="printer" class="w-4 h-4"></i> Cetak Laporan
+                        </button>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-100 text-slate-600 text-[11px] uppercase tracking-wider border-b border-slate-200">
+                                <th class="py-3 px-3 font-bold">Waktu Inspeksi</th>
+                                <th class="py-3 px-3 font-bold">Kode APAR</th>
+                                <th class="py-3 px-3 font-bold">Lantai & Lokasi</th>
+                                <th class="py-3 px-3 font-bold">Petugas</th>
+                                <th class="py-3 px-3 font-bold">Skor Cek</th>
+                                <th class="py-3 px-3 font-bold">Status</th>
+                                <th class="py-3 px-3 font-bold">Catatan</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-table-body" class="divide-y divide-slate-200 text-xs"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 5: KELOLA UNIT -->
+        <section id="tab-manage" class="tab-panel hidden space-y-6">
+            <div class="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200">
+                    <div>
+                        <h2 class="text-lg font-bold text-brand-dark">Manajemen Data Unit APAR</h2>
+                        <p class="text-xs text-slate-500">Tambah unit baru, ubah spesifikasi, atau hapus unit dari daftar gedung.</p>
+                    </div>
+                    <button type="button" id="btn-add-unit" class="bg-brand-red hover:bg-brand-darkred text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-xl flex items-center justify-center gap-2 transition cursor-pointer">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Tambah Unit Baru
+                    </button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-100 text-slate-600 text-[11px] uppercase tracking-wider border-b border-slate-200">
+                                <th class="py-3 px-3 font-bold">Kode Unit</th>
+                                <th class="py-3 px-3 font-bold">Lantai</th>
+                                <th class="py-3 px-3 font-bold">Lokasi Spesifik</th>
+                                <th class="py-3 px-3 font-bold">Media & Kapasitas</th>
+                                <th class="py-3 px-3 font-bold">Kadaluarsa</th>
+                                <th class="py-3 px-3 font-bold">Status</th>
+                                <th class="py-3 px-3 font-bold text-right">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="manage-table-body" class="divide-y divide-slate-200 text-xs"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="bg-white border-t border-slate-200 py-4 mt-8 no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
+            <p>© 2026 <strong>APAR GEDUNG DITJEN AHU</strong> • Tim Manajemen Gedung & K3</p>
+            <p>Standar Permenakertrans No. PER.04/MEN/1980 • Standalone GitHub Pages</p>
+        </div>
+    </footer>
+
+    <!-- MODAL: PENGATURAN URL GITHUB PAGES -->
+    <div id="modal-url-settings" class="fixed inset-0 z-50 hidden bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl border border-slate-200">
+            <div class="bg-brand-dark text-white px-5 py-4 flex items-center justify-between">
+                <h3 class="font-bold text-base flex items-center gap-2">
+                    <i data-lucide="link" class="w-4 h-4 text-amber-400"></i>
+                    Pengaturan URL GitHub Pages
+                </h3>
+                <button type="button" data-close-modal="modal-url-settings" class="text-slate-300 hover:text-white cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="form-url-settings" class="p-5 space-y-4">
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-600 space-y-1">
+                    <p class="font-bold text-slate-800">Mode Deep Linking QR Code</p>
+                    <p>Saat sudah di-upload ke GitHub Pages, aplikasi otomatis mendeteksi URL asli Anda sehingga scan QR lewat kamera bawaan HP langsung membuka form inspeksi tabung terkait.</p>
+                </div>
+
+                <div>
+                    <label for="settings-qr-mode" class="block text-xs font-semibold text-slate-700 mb-1">Format Isi QR Code</label>
+                    <select id="settings-qr-mode" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold focus:border-brand-dark focus:outline-none">
+                        <option value="url">URL Lengkap Deep Link (?id=AHU-B1-01) — Direkomendasikan</option>
+                        <option value="id">ID Unit Saja (AHU-B1-01)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="settings-base-url" class="block text-xs font-semibold text-slate-700 mb-1">Base URL GitHub Pages</label>
+                    <input type="url" id="settings-base-url" placeholder="https://username.github.io/apar-ditjen-ahu/" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono focus:border-brand-dark focus:outline-none">
+                    <div class="flex items-center justify-between mt-1.5">
+                        <span class="text-[11px] text-slate-500">Contoh: <code>https://nama.github.io/apar/</code></span>
+                        <button type="button" id="btn-detect-current-url" class="text-[11px] font-bold text-brand-red hover:underline cursor-pointer">Deteksi URL Saat Ini</button>
+                    </div>
+                </div>
+
+                <div class="flex gap-2 pt-2">
+                    <button type="submit" class="flex-1 bg-brand-dark hover:bg-brand-navy text-white font-bold py-2.5 rounded-xl text-sm cursor-pointer">Simpan Pengaturan</button>
+                    <button type="button" data-close-modal="modal-url-settings" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-sm cursor-pointer">Tutup</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: FORM CHECKLIST INSPEKSI K3 -->
+    <div id="modal-inspect" class="fixed inset-0 z-50 hidden bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200">
+            <div class="bg-brand-dark text-white px-5 py-4 flex items-center justify-between shrink-0">
+                <div>
+                    <h3 class="font-bold text-base flex items-center gap-2">
+                        <i data-lucide="clipboard-check" class="w-5 h-5 text-brand-red"></i>
+                        Form Inspeksi K3: <span id="inspect-modal-code" class="text-amber-300">-</span>
+                    </h3>
+                    <p id="inspect-modal-loc" class="text-xs text-slate-300 mt-0.5">-</p>
+                </div>
+                <button type="button" data-close-modal="modal-inspect" class="text-slate-300 hover:text-white cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="form-inspect" class="p-5 overflow-y-auto space-y-4">
+                <input type="hidden" id="inspect-unit-code">
+                <div class="flex items-center justify-between">
+                    <p class="text-xs font-bold uppercase tracking-wider text-slate-600">7 Poin Pemeriksaan (Permenakertrans No. PER.04/MEN/1980)</p>
+                    <button type="button" id="btn-mark-all-good" class="text-xs font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 px-3 py-1 rounded-lg transition cursor-pointer">Semua Baik</button>
+                </div>
+                <div id="inspect-checklist-container" class="space-y-2.5"></div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-slate-200">
+                    <div>
+                        <label for="inspect-officer" class="block text-xs font-semibold text-slate-700 mb-1">Nama Petugas *</label>
+                        <input type="text" id="inspect-officer" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-brand-dark focus:outline-none">
+                    </div>
+                    <div>
+                        <label for="inspect-status" class="block text-xs font-semibold text-slate-700 mb-1">Kesimpulan Status *</label>
+                        <select id="inspect-status" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-bold focus:border-brand-dark focus:outline-none">
+                            <option value="Baik">Baik (Siap Pakai)</option>
+                            <option value="Perlu Perhatian">Perlu Perhatian / Servis</option>
+                            <option value="Rusak">Rusak / Kadaluarsa</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label for="inspect-notes" class="block text-xs font-semibold text-slate-700 mb-1">Catatan Temuan / Tindak Lanjut</label>
+                    <textarea id="inspect-notes" rows="2" placeholder="Contoh: Tekanan normal, segel utuh..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-brand-dark focus:outline-none"></textarea>
+                </div>
+                <div class="flex gap-2.5 pt-2">
+                    <button type="submit" class="flex-1 bg-brand-red hover:bg-brand-darkred text-white font-bold py-3 rounded-xl text-sm shadow-sm transition cursor-pointer">Simpan Hasil Inspeksi</button>
+                    <button type="button" data-close-modal="modal-inspect" class="px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-sm cursor-pointer">Batal</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: KARTU KENDALI DIGITAL -->
+    <div id="modal-history-card" class="fixed inset-0 z-50 hidden bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200">
+            <div class="bg-brand-dark text-white px-5 py-4 flex items-center justify-between shrink-0">
+                <div>
+                    <h3 class="font-bold text-base">Kartu Kendali Digital (History Card)</h3>
+                    <p class="text-xs text-slate-300">Riwayat inspeksi unit APAR Gedung Ditjen AHU</p>
+                </div>
+                <button type="button" data-close-modal="modal-history-card" class="text-slate-300 hover:text-white cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div id="history-card-body" class="p-5 overflow-y-auto space-y-4"></div>
+            <div class="bg-slate-50 px-5 py-3 border-t border-slate-200 flex justify-between items-center shrink-0">
+                <button type="button" id="btn-inspect-from-history" class="bg-brand-red hover:bg-brand-darkred text-white text-xs font-bold px-4 py-2 rounded-xl cursor-pointer">Inspeksi Unit Ini</button>
+                <button type="button" data-close-modal="modal-history-card" class="bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold px-4 py-2 rounded-xl cursor-pointer">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: TAMBAH / EDIT UNIT -->
+    <div id="modal-unit-form" class="fixed inset-0 z-50 hidden bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200">
+            <div class="bg-brand-dark text-white px-5 py-4 flex items-center justify-between">
+                <h3 id="unit-form-title" class="font-bold text-base">Tambah Unit APAR Baru</h3>
+                <button type="button" data-close-modal="modal-unit-form" class="text-slate-300 hover:text-white cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="form-unit" class="p-5 space-y-3.5">
+                <input type="hidden" id="unit-edit-mode" value="add">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="unit-code" class="block text-xs font-semibold text-slate-700 mb-1">Kode APAR *</label>
+                        <input type="text" id="unit-code" required placeholder="AHU-LT8-03" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm uppercase font-bold focus:border-brand-dark focus:outline-none">
+                    </div>
+                    <div>
+                        <label for="unit-floor" class="block text-xs font-semibold text-slate-700 mb-1">Lantai *</label>
+                        <select id="unit-floor" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-brand-dark focus:outline-none">
+                            <option value="Basement (B1)">Basement (B1)</option>
+                            <option value="Lantai 1">Lantai 1</option>
+                            <option value="Lantai 2">Lantai 2</option>
+                            <option value="Lantai 3">Lantai 3</option>
+                            <option value="Lantai 4">Lantai 4</option>
+                            <option value="Lantai 5">Lantai 5</option>
+                            <option value="Lantai 6">Lantai 6</option>
+                            <option value="Lantai 7">Lantai 7</option>
+                            <option value="Lantai 8">Lantai 8</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label for="unit-location" class="block text-xs font-semibold text-slate-700 mb-1">Lokasi Spesifik *</label>
+                    <input type="text" id="unit-location" required placeholder="Koridor Barat Dekat Lift" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-brand-dark focus:outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="unit-media" class="block text-xs font-semibold text-slate-700 mb-1">Jenis Media *</label>
+                        <select id="unit-media" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-brand-dark focus:outline-none">
+                            <option value="ABC Powder">ABC Powder</option>
+                            <option value="CO2">CO2</option>
+                            <option value="Foam">Foam</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="unit-capacity" class="block text-xs font-semibold text-slate-700 mb-1">Kapasitas (Kg) *</label>
+                        <input type="number" id="unit-capacity" min="1" max="100" required value="6" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-brand-dark focus:outline-none">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="unit-expiry" class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Kadaluarsa *</label>
+                        <input type="date" id="unit-expiry" required value="2028-06-30" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-brand-dark focus:outline-none">
+                    </div>
+                    <div>
+                        <label for="unit-status" class="block text-xs font-semibold text-slate-700 mb-1">Status Awal *</label>
+                        <select id="unit-status" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold focus:border-brand-dark focus:outline-none">
+                            <option value="Baik">Baik</option>
+                            <option value="Perlu Perhatian">Perlu Perhatian</option>
+                            <option value="Rusak">Rusak</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="flex gap-2 pt-2">
+                    <button type="submit" class="flex-1 bg-brand-dark hover:bg-brand-navy text-white font-bold py-2.5 rounded-xl text-sm cursor-pointer">Simpan Unit</button>
+                    <button type="button" data-close-modal="modal-unit-form" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-sm cursor-pointer">Batal</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: HAPUS UNIT -->
+    <div id="modal-delete" class="fixed inset-0 z-50 hidden bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-sm w-full overflow-hidden shadow-2xl border border-slate-200 p-5 space-y-4">
+            <h3 class="font-bold text-base text-slate-900">Hapus Unit APAR?</h3>
+            <p class="text-sm text-slate-700">Yakin ingin menghapus unit <strong id="delete-unit-label" class="text-brand-dark"></strong>?</p>
+            <div class="flex gap-2">
+                <button type="button" id="btn-confirm-delete" class="flex-1 bg-brand-red hover:bg-brand-darkred text-white font-bold py-2.5 rounded-xl text-xs cursor-pointer">Ya, Hapus</button>
+                <button type="button" data-close-modal="modal-delete" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2.5 rounded-xl text-xs cursor-pointer">Batal</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: PROFIL PETUGAS -->
+    <div id="modal-profile" class="fixed inset-0 z-50 hidden bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-sm w-full overflow-hidden shadow-2xl border border-slate-200">
+            <div class="bg-brand-dark text-white px-5 py-4 flex items-center justify-between">
+                <h3 class="font-bold text-base">Profil Petugas K3</h3>
+                <button type="button" data-close-modal="modal-profile" class="text-slate-300 hover:text-white cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="form-profile" class="p-5 space-y-4">
+                <div>
+                    <label for="profile-name" class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap *</label>
+                    <input type="text" id="profile-name" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-brand-dark focus:outline-none">
+                </div>
+                <div>
+                    <label for="profile-role" class="block text-xs font-semibold text-slate-700 mb-1">Jabatan / Divisi *</label>
+                    <input type="text" id="profile-role" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-brand-dark focus:outline-none">
+                </div>
+                <button type="submit" class="w-full bg-brand-dark hover:bg-brand-navy text-white font-bold py-2.5 rounded-xl text-sm cursor-pointer">Simpan Profil</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- AREA KHUSUS CETAK -->
+    <div id="print-area" class="hidden"></div>
+
+    <script>
+        // 1. DATA AWAL 20 UNIT REALISTIS (1 BASEMENT & 8 LANTAI)
+        const FLOORS = ['Basement (B1)', 'Lantai 1', 'Lantai 2', 'Lantai 3', 'Lantai 4', 'Lantai 5', 'Lantai 6', 'Lantai 7', 'Lantai 8'];
+
+        const INITIAL_UNITS = [
+            { code: 'AHU-B1-01', floor: 'Basement (B1)', location: 'Area Parkir VIP & Ruang Pompa', media: 'ABC Powder', capacity: 6, expiry: '2027-12-15', status: 'Baik', lastInspected: '2026-12-05T09:15', lastInspector: 'Budi Santoso' },
+            { code: 'AHU-B1-02', floor: 'Basement (B1)', location: 'Ruang Genset & Panel Listrik', media: 'CO2', capacity: 5, expiry: '2027-10-20', status: 'Baik', lastInspected: '2026-12-05T09:25', lastInspector: 'Budi Santoso' },
+            { code: 'AHU-LT1-01', floor: 'Lantai 1', location: 'Lobby Utama Resepsionis', media: 'ABC Powder', capacity: 6, expiry: '2027-11-30', status: 'Baik', lastInspected: '2026-12-06T08:40', lastInspector: 'Rini Wijaya' },
+            { code: 'AHU-LT1-02', floor: 'Lantai 1', location: 'Ruang Loket Pelayanan Publik', media: 'ABC Powder', capacity: 6, expiry: '2027-11-30', status: 'Baik', lastInspected: '2026-12-06T08:50', lastInspector: 'Rini Wijaya' },
+            { code: 'AHU-LT1-03', floor: 'Lantai 1', location: 'Koridor Belakang Dekat Tangga Darurat', media: 'Foam', capacity: 9, expiry: '2027-08-15', status: 'Perlu Perhatian', lastInspected: '2026-12-06T09:05', lastInspector: 'Rini Wijaya' },
+            { code: 'AHU-LT2-01', floor: 'Lantai 2', location: 'Depan Lift Penumpang Barat', media: 'ABC Powder', capacity: 6, expiry: '2028-01-10', status: 'Baik', lastInspected: '2026-12-07T10:00', lastInspector: 'Andi Pratama' },
+            { code: 'AHU-LT2-02', floor: 'Lantai 2', location: 'Ruang Server & IT Support', media: 'CO2', capacity: 5, expiry: '2028-02-20', status: 'Baik', lastInspected: '2026-12-07T10:15', lastInspector: 'Andi Pratama' },
+            { code: 'AHU-LT3-01', floor: 'Lantai 3', location: 'Koridor Direktorat Badan Hukum', media: 'ABC Powder', capacity: 6, expiry: '2027-09-12', status: 'Baik', lastInspected: '2026-12-08T11:00', lastInspector: 'Budi Santoso' },
+            { code: 'AHU-LT3-02', floor: 'Lantai 3', location: 'Pantry & Area Istirahat Timur', media: 'Foam', capacity: 6, expiry: '2027-07-05', status: 'Baik', lastInspected: '2026-12-08T11:10', lastInspector: 'Budi Santoso' },
+            { code: 'AHU-LT4-01', floor: 'Lantai 4', location: 'Depan Ruang Rapat Utama', media: 'ABC Powder', capacity: 6, expiry: '2027-12-01', status: 'Baik', lastInspected: '2026-12-09T09:30', lastInspector: 'Rini Wijaya' },
+            { code: 'AHU-LT4-02', floor: 'Lantai 4', location: 'Koridor Arsip Fidusia', media: 'ABC Powder', capacity: 6, expiry: '2026-11-30', status: 'Rusak', lastInspected: '2026-12-09T09:45', lastInspector: 'Rini Wijaya' },
+            { code: 'AHU-LT5-01', floor: 'Lantai 5', location: 'Lobby Lift Direktorat Perdata', media: 'ABC Powder', capacity: 6, expiry: '2028-03-18', status: 'Baik', lastInspected: '2026-12-10T14:00', lastInspector: 'Andi Pratama' },
+            { code: 'AHU-LT5-02', floor: 'Lantai 5', location: 'Ruang Panel Listrik Lantai 5', media: 'CO2', capacity: 5, expiry: '2028-03-18', status: 'Baik', lastInspected: '2026-12-10T14:12', lastInspector: 'Andi Pratama' },
+            { code: 'AHU-LT6-01', floor: 'Lantai 6', location: 'Koridor Direktorat Pidana', media: 'ABC Powder', capacity: 6, expiry: '2027-10-10', status: 'Baik', lastInspected: '2026-12-11T10:20', lastInspector: 'Budi Santoso' },
+            { code: 'AHU-LT6-02', floor: 'Lantai 6', location: 'Dekat Tangga Darurat Timur', media: 'ABC Powder', capacity: 6, expiry: '2027-10-10', status: 'Perlu Perhatian', lastInspected: '2026-12-11T10:35', lastInspector: 'Budi Santoso' },
+            { code: 'AHU-LT7-01', floor: 'Lantai 7', location: 'Lobby Lift Direktorat TI', media: 'ABC Powder', capacity: 6, expiry: '2028-05-01', status: 'Baik', lastInspected: '2026-12-12T13:15', lastInspector: 'Rini Wijaya' },
+            { code: 'AHU-LT7-02', floor: 'Lantai 7', location: 'Data Center Mini Lt. 7', media: 'CO2', capacity: 7, expiry: '2028-05-01', status: 'Baik', lastInspected: '2026-12-12T13:30', lastInspector: 'Rini Wijaya' },
+            { code: 'AHU-LT7-03', floor: 'Lantai 7', location: 'Ruang Rapat Pimpinan Barat', media: 'Foam', capacity: 6, expiry: '2027-12-20', status: 'Baik', lastInspected: '2026-12-12T13:40', lastInspector: 'Rini Wijaya' },
+            { code: 'AHU-LT8-01', floor: 'Lantai 8', location: 'Koridor Ruang Kerja Dirjen', media: 'ABC Powder', capacity: 6, expiry: '2028-06-30', status: 'Baik', lastInspected: '2026-12-14T08:30', lastInspector: 'Andi Pratama' },
+            { code: 'AHU-LT8-02', floor: 'Lantai 8', location: 'Aula Serbaguna & Pantry Lt. 8', media: 'Foam', capacity: 9, expiry: '2028-06-30', status: 'Baik', lastInspected: '2026-12-14T08:45', lastInspector: 'Andi Pratama' },
+        ];
+
+        const INITIAL_LOGS = [
+            { id: 'LOG-1001', date: '2026-12-14T08:45', code: 'AHU-LT8-02', floor: 'Lantai 8', location: 'Aula Serbaguna & Pantry Lt. 8', inspector: 'Andi Pratama', status: 'Baik', passedCount: 7, notes: 'Kondisi prima, segel utuh dan tekanan normal.' },
+            { id: 'LOG-1002', date: '2026-12-11T10:35', code: 'AHU-LT6-02', floor: 'Lantai 6', location: 'Dekat Tangga Darurat Timur', inspector: 'Budi Santoso', status: 'Perlu Perhatian', passedCount: 6, notes: 'Label inspeksi sedikit pudar, perlu diganti stiker QR baru.' },
+            { id: 'LOG-1003', date: '2026-12-09T09:45', code: 'AHU-LT4-02', floor: 'Lantai 4', location: 'Koridor Arsip Fidusia', inspector: 'Rini Wijaya', status: 'Rusak', passedCount: 5, notes: 'Media sudah melewati masa kadaluarsa, segera jadwalkan refill.' },
+            { id: 'LOG-1004', date: '2026-12-06T09:05', code: 'AHU-LT1-03', floor: 'Lantai 1', location: 'Koridor Belakang Dekat Tangga Darurat', inspector: 'Rini Wijaya', status: 'Perlu Perhatian', passedCount: 6, notes: 'Jarum manometer mendekati batas bawah zona hijau.' },
+        ];
+
+        const CHECKLIST_POINTS = [
+            { id: 'tekanan', label: '1. Tekanan / Manometer (Jarum di zona hijau)' },
+            { id: 'segel', label: '2. Segel & Pin Pengaman (Utuh & terpasang)' },
+            { id: 'selang', label: '3. Selang / Nozzle (Tidak retak / tersumbat)' },
+            { id: 'tabung', label: '4. Kondisi Tabung & Cat (Tidak berkarat / penyok)' },
+            { id: 'label', label: '5. Label & Instruksi (Terbaca jelas)' },
+            { id: 'akses', label: '6. Aksesibilitas / Posisi (Mudah dijangkau)' },
+            { id: 'kadaluarsa', label: '7. Masa Kadaluarsa Media (Masih berlaku)' },
+        ];
+
+        const STORAGE_KEYS = {
+            units: 'ditjen_ahu_gh_units_v1',
+            logs: 'ditjen_ahu_gh_logs_v1',
+            profile: 'ditjen_ahu_gh_profile_v1',
+            settings: 'ditjen_ahu_gh_settings_v1',
+        };
+
+        let units = [];
+        let logs = [];
+        let officer = { name: 'Petugas K3', role: 'Tim K3 Gedung' };
+        let appSettings = { qrMode: 'url', baseUrl: '' };
+        let deleteTargetCode = null;
+        let qrScanner = null;
+        const qrDataUrlCache = {};
+
+        function detectCurrentBaseUrl() {
+            if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+                return `${window.location.origin}${window.location.pathname}`;
+            }
+            return '';
+        }
+
+        function loadState() {
+            try {
+                units = JSON.parse(localStorage.getItem(STORAGE_KEYS.units)) || [...INITIAL_UNITS];
+                logs = JSON.parse(localStorage.getItem(STORAGE_KEYS.logs)) || [...INITIAL_LOGS];
+                officer = JSON.parse(localStorage.getItem(STORAGE_KEYS.profile)) || { name: 'Petugas K3', role: 'Tim K3 Gedung' };
+                const savedSettings = JSON.parse(localStorage.getItem(STORAGE_KEYS.settings));
+                const detected = detectCurrentBaseUrl();
+                if (savedSettings) {
+                    appSettings = savedSettings;
+                } else {
+                    appSettings = {
+                        qrMode: detected ? 'url' : 'id',
+                        baseUrl: detected
+                    };
+                }
+            } catch (e) {
+                units = [...INITIAL_UNITS];
+                logs = [...INITIAL_LOGS];
+            }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.units, JSON.stringify(units));
+                localStorage.setItem(STORAGE_KEYS.logs, JSON.stringify(logs));
+                localStorage.setItem(STORAGE_KEYS.profile, JSON.stringify(officer));
+                localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(appSettings));
+            } catch (e) {}
+        }
+
+        function getQrPayloadForUnit(code) {
+            const cleanCode = String(code || '').trim().toUpperCase();
+            if (appSettings.qrMode === 'url' && appSettings.baseUrl && appSettings.baseUrl.startsWith('http')) {
+                const sep = appSettings.baseUrl.includes('?') ? '&' : '?';
+                return `${appSettings.baseUrl.trim()}${sep}id=${encodeURIComponent(cleanCode)}`;
+            }
+            return cleanCode;
+        }
+
+        function generateQrDataUrl(payload, totalSize = 260) {
+            const key = `${payload}_${totalSize}`;
+            if (qrDataUrlCache[key]) return qrDataUrlCache[key];
+
+            const quietZone = 20;
+            const innerSize = totalSize - quietZone * 2;
+            try {
+                if (typeof QRious !== 'undefined') {
+                    const qrCanvas = document.createElement('canvas');
+                    new QRious({
+                        element: qrCanvas,
+                        value: payload,
+                        size: innerSize,
+                        background: '#FFFFFF',
+                        foreground: '#000000',
+                        level: 'H'
+                    });
+                    const finalCanvas = document.createElement('canvas');
+                    finalCanvas.width = totalSize;
+                    finalCanvas.height = totalSize;
+                    const ctx = finalCanvas.getContext('2d');
+                    ctx.fillStyle = '#FFFFFF';
+                    ctx.fillRect(0, 0, totalSize, totalSize);
+                    ctx.drawImage(qrCanvas, quietZone, quietZone, innerSize, innerSize);
+                    const url = finalCanvas.toDataURL('image/png');
+                    qrDataUrlCache[key] = url;
+                    return url;
+                }
+            } catch (e) {}
+            return `https://api.qrserver.com/v1/create-qr-code/?size=${totalSize}x${totalSize}&margin=20&color=000000&bgcolor=FFFFFF&ecc=H&data=${encodeURIComponent(payload)}`;
+        }
+
+        function parseScannedCode(rawText) {
+            if (!rawText) return '';
+            const text = String(rawText).trim();
+            if (/^https?:\/\//i.test(text) || text.includes('?')) {
+                try {
+                    const u = new URL(text.startsWith('http') ? text : `https://dummy.local/${text.replace(/^\?/, '?')}`);
+                    const p = u.searchParams.get('id') || u.searchParams.get('code') || u.searchParams.get('apar');
+                    if (p) return p.trim().toUpperCase();
+                } catch (_) {
+                    const m = text.match(/[?&](?:id|code|apar)=([^&#]+)/i);
+                    if (m && m[1]) return decodeURIComponent(m[1]).trim().toUpperCase();
+                }
+            }
+            if (text.includes(':')) {
+                const parts = text.split(':');
+                const cand = parts[parts.length - 1].split('|')[0].trim().toUpperCase();
+                if (cand) return cand;
+            }
+            const pat = text.toUpperCase().match(/AHU-[A-Z0-9]+-[A-Z0-9]+/);
+            if (pat) return pat[0];
+            return text.toUpperCase();
+        }
+
+        function showToast(msg, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                success: 'bg-emerald-600 text-white border-emerald-700',
+                error: 'bg-red-600 text-white border-red-700',
+                warning: 'bg-amber-500 text-white border-amber-600',
+                info: 'bg-brand-dark text-white border-slate-700',
+            };
+            const el = document.createElement('div');
+            el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-semibold transition-all duration-300 ${colors[type] || colors.info}`;
+            el.textContent = msg;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                setTimeout(() => el.remove(), 300);
+            }, 3200);
+        }
+
+        function formatDateID(str) {
+            if (!str) return '-';
+            const d = new Date(str);
+            return isNaN(d) ? str : d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+        }
+
+        function formatDateTimeID(str) {
+            if (!str) return '-';
+            const d = new Date(str);
+            return isNaN(d) ? str : d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' WIB';
+        }
+
+        function getStatusBadge(status) {
+            if (status === 'Baik') return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">Baik</span>`;
+            if (status === 'Perlu Perhatian') return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">Perlu Perhatian</span>`;
+            return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-100 text-red-800 border border-red-200">${status}</span>`;
+        }
+
+        function playBeep() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.frequency.setValueAtTime(1046.5, ctx.currentTime);
+                gain.gain.setValueAtTime(0.16, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.16);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.16);
+            } catch (_) {}
+        }
+
+        function renderAll() {
+            document.getElementById('header-officer-name').textContent = officer.name;
+            document.getElementById('header-officer-role').textContent = officer.role;
+
+            const isUrlMode = appSettings.qrMode === 'url' && appSettings.baseUrl && appSettings.baseUrl.startsWith('http');
+            document.getElementById('qr-mode-badge-text').textContent = isUrlMode ? 'Deep Link Aktif' : 'Mode ID Lokal';
+            document.getElementById('sticker-base-url-preview').textContent = isUrlMode ? `${appSettings.baseUrl}?id=AHU-B1-01` : 'AHU-B1-01 (Mode ID Saja — Atur di tombol URL GitHub)';
+
+            renderStatsAndChart();
+            renderDashboardGrid();
+            renderStickersGrid();
+            renderSimulatorOptions();
+            renderHistoryTable();
+            renderManageTable();
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+        }
+
+        function renderStatsAndChart() {
+            const total = units.length;
+            const baik = units.filter(u => u.status === 'Baik').length;
+            const perhatian = total - baik;
+            const now = new Date();
+            const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+            const checked = units.filter(u => (u.lastInspected || '').startsWith(ym)).length;
+            const pct = total > 0 ? Math.round((checked / total) * 100) : 0;
+
+            document.getElementById('stat-total').textContent = total;
+            document.getElementById('stat-baik').textContent = baik;
+            document.getElementById('stat-perhatian').textContent = perhatian;
+            document.getElementById('stat-progress-text').textContent = `${pct}%`;
+            document.getElementById('stat-progress-bar').style.width = `${pct}%`;
+            document.getElementById('stat-progress-sub').textContent = `${checked} dari ${total} unit diperiksa`;
+
+            const chart = document.getElementById('floor-chart-container');
+            chart.innerHTML = FLOORS.map(fl => {
+                const flUnits = units.filter(u => u.floor === fl);
+                const t = flUnits.length;
+                const b = flUnits.filter(u => u.status === 'Baik').length;
+                const p = flUnits.filter(u => u.status === 'Perlu Perhatian').length;
+                const r = flUnits.filter(u => u.status === 'Rusak').length;
+                const shortName = fl.replace('Basement (B1)', 'B1').replace('Lantai ', 'Lt. ');
+                const pb = t ? (b / t) * 100 : 0;
+                const pp = t ? (p / t) * 100 : 0;
+                const pr = t ? (r / t) * 100 : 0;
+                return `
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-center flex flex-col justify-between">
+                        <div class="text-[11px] font-bold text-slate-700">${shortName}</div>
+                        <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden flex my-2">
+                            <div style="width:${pb}%" class="bg-emerald-500 h-full"></div>
+                            <div style="width:${pp}%" class="bg-amber-400 h-full"></div>
+                            <div style="width:${pr}%" class="bg-red-500 h-full"></div>
+                        </div>
+                        <div class="text-[10px] font-semibold text-slate-500">${b}/${t} Baik</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderDashboardGrid() {
+            const floor = document.getElementById('dash-filter-floor').value;
+            const status = document.getElementById('dash-filter-status').value;
+            const q = document.getElementById('dash-search').value.toLowerCase().trim();
+            const grid = document.getElementById('dashboard-units-grid');
+
+            const filtered = units.filter(u =>
+                (floor === 'ALL' || u.floor === floor) &&
+                (status === 'ALL' || u.status === status) &&
+                (u.code.toLowerCase().includes(q) || u.location.toLowerCase().includes(q) || u.media.toLowerCase().includes(q))
+            );
+
+            if (!filtered.length) {
+                grid.innerHTML = `<div class="col-span-full bg-white rounded-2xl p-8 text-center border border-slate-200 text-slate-500 text-sm">Tidak ada unit APAR yang cocok.</div>`;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(u => `
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-xs hover:shadow-md transition flex flex-col justify-between overflow-hidden">
+                    <div class="p-4 space-y-2.5">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <span class="inline-block px-2 py-0.5 rounded bg-slate-100 text-brand-dark text-[11px] font-bold mb-1">${u.floor}</span>
+                                <h3 class="text-lg font-extrabold text-brand-dark">${u.code}</h3>
+                            </div>
+                            ${getStatusBadge(u.status)}
+                        </div>
+                        <p class="text-xs font-semibold text-slate-700">${u.location}</p>
+                        <div class="grid grid-cols-2 gap-2 text-[11px] bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                            <div><span class="text-slate-400 block">Media</span><strong>${u.media} (${u.capacity} Kg)</strong></div>
+                            <div><span class="text-slate-400 block">Kadaluarsa</span><strong>${formatDateID(u.expiry)}</strong></div>
+                            <div class="col-span-2 pt-1 border-t border-slate-200/70">
+                                <span class="text-slate-400">Terakhir:</span> <strong>${u.lastInspected ? formatDateTimeID(u.lastInspected) : 'Belum pernah'}</strong>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-slate-50 px-4 py-3 border-t border-slate-200 flex gap-2">
+                        <button type="button" data-action="inspect" data-code="${u.code}" class="flex-1 bg-brand-red hover:bg-brand-darkred text-white text-xs font-bold py-2 px-3 rounded-xl cursor-pointer">Inspeksi</button>
+                        <button type="button" data-action="history" data-code="${u.code}" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold py-2 px-3 rounded-xl cursor-pointer">Kartu Kendali</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function renderStickersGrid() {
+            const floor = document.getElementById('qr-filter-floor').value;
+            const grid = document.getElementById('qr-stickers-grid');
+            const filtered = floor === 'ALL' ? units : units.filter(u => u.floor === floor);
+
+            grid.innerHTML = filtered.map(u => {
+                const payload = getQrPayloadForUnit(u.code);
+                const qrSrc = generateQrDataUrl(payload, 260);
+                return `
+                    <div class="bg-white rounded-2xl border-2 border-dashed border-slate-300 p-4 flex flex-col items-center text-center gap-2.5 shadow-xs hover:border-brand-dark transition">
+                        <div class="w-full bg-brand-red text-white text-[10px] font-extrabold py-1 px-2 rounded-lg tracking-wider">APAR GEDUNG DITJEN AHU</div>
+                        <div class="w-40 h-40 bg-white border-2 border-slate-900 rounded-xl p-1 flex items-center justify-center">
+                            <img src="${qrSrc}" alt="QR ${u.code}" class="w-full h-full object-contain" style="image-rendering: pixelated;">
+                        </div>
+                        <div>
+                            <h4 class="font-black text-brand-dark text-xl tracking-tight">${u.code}</h4>
+                            <p class="text-xs font-bold text-slate-700">${u.floor}</p>
+                            <p class="text-[11px] text-slate-500 line-clamp-1">${u.location}</p>
+                            <p class="text-[11px] font-semibold text-slate-600 mt-0.5">${u.media} ${u.capacity} Kg • Exp: ${formatDateID(u.expiry)}</p>
+                        </div>
+                        <div class="flex flex-wrap justify-center gap-1.5 pt-1 w-full">
+                            <button type="button" data-action="download-qr" data-code="${u.code}" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg cursor-pointer">Unduh PNG</button>
+                            <button type="button" data-action="print-sticker" data-code="${u.code}" class="flex-1 bg-brand-dark hover:bg-brand-navy text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg cursor-pointer">Cetak</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderSimulatorOptions() {
+            document.getElementById('sim-scan-select').innerHTML = units.map(u => `<option value="${u.code}">${u.code} — ${u.floor}</option>`).join('');
+        }
+
+        function renderHistoryTable() {
+            const floor = document.getElementById('hist-filter-floor').value;
+            const tbody = document.getElementById('history-table-body');
+            const filtered = logs.filter(l => floor === 'ALL' || l.floor === floor).sort((a, b) => new Date(b.date) - new Date(a.date));
+            if (!filtered.length) {
+                tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-500">Belum ada riwayat inspeksi.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = filtered.map(l => `
+                <tr class="hover:bg-slate-50">
+                    <td class="py-3 px-3 whitespace-nowrap font-medium text-slate-700">${formatDateTimeID(l.date)}</td>
+                    <td class="py-3 px-3 whitespace-nowrap"><button type="button" data-action="history" data-code="${l.code}" class="font-extrabold text-brand-dark hover:underline cursor-pointer">${l.code}</button></td>
+                    <td class="py-3 px-3"><span class="font-bold block">${l.floor}</span><span class="text-[11px] text-slate-500">${l.location}</span></td>
+                    <td class="py-3 px-3 whitespace-nowrap">${l.inspector}</td>
+                    <td class="py-3 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-slate-100 font-semibold">${l.passedCount ?? 7} / 7</span></td>
+                    <td class="py-3 px-3 whitespace-nowrap">${getStatusBadge(l.status)}</td>
+                    <td class="py-3 px-3 text-slate-600 max-w-xs">${l.notes || '-'}</td>
+                </tr>
+            `).join('');
+        }
+
+        function renderManageTable() {
+            document.getElementById('manage-table-body').innerHTML = units.map(u => `
+                <tr class="hover:bg-slate-50">
+                    <td class="py-3 px-3 font-extrabold text-brand-dark whitespace-nowrap">${u.code}</td>
+                    <td class="py-3 px-3 whitespace-nowrap font-semibold">${u.floor}</td>
+                    <td class="py-3 px-3">${u.location}</td>
+                    <td class="py-3 px-3 whitespace-nowrap">${u.media} • ${u.capacity} Kg</td>
+                    <td class="py-3 px-3 whitespace-nowrap">${formatDateID(u.expiry)}</td>
+                    <td class="py-3 px-3 whitespace-nowrap">${getStatusBadge(u.status)}</td>
+                    <td class="py-3 px-3 whitespace-nowrap text-right space-x-1">
+                        <button type="button" data-action="edit-unit" data-code="${u.code}" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer">Edit</button>
+                        <button type="button" data-action="delete-unit" data-code="${u.code}" class="bg-red-50 hover:bg-red-100 text-brand-red px-2.5 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer">Hapus</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+            document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+            document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+                btn.className = btn.dataset.tab === tabId
+                    ? 'nav-tab-btn flex items-center gap-2 px-3.5 py-2.5 rounded-xl font-semibold text-xs sm:text-sm whitespace-nowrap transition cursor-pointer bg-brand-dark text-white'
+                    : 'nav-tab-btn flex items-center gap-2 px-3.5 py-2.5 rounded-xl font-semibold text-xs sm:text-sm whitespace-nowrap transition cursor-pointer text-slate-600 hover:bg-slate-100';
+            });
+            if (tabId !== 'scanner') stopCameraScan();
+        }
+
+        function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+        function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+        function openInspectModal(code) {
+            const unit = units.find(u => u.code === code);
+            if (!unit) return showToast(`Unit ${code} tidak ditemukan.`, 'error');
+            document.getElementById('inspect-unit-code').value = unit.code;
+            document.getElementById('inspect-modal-code').textContent = unit.code;
+            document.getElementById('inspect-modal-loc').textContent = `${unit.floor} • ${unit.location}`;
+            document.getElementById('inspect-officer').value = officer.name;
+            document.getElementById('inspect-status').value = unit.status;
+            document.getElementById('inspect-notes').value = '';
+            document.getElementById('inspect-checklist-container').innerHTML = CHECKLIST_POINTS.map(pt => `
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5">
+                    <span class="text-xs font-semibold text-slate-800">${pt.label}</span>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <label class="cursor-pointer"><input type="radio" name="chk_${pt.id}" value="baik" checked class="peer sr-only"><span class="px-3 py-1 rounded-lg text-[11px] font-bold border border-slate-300 bg-white text-slate-600 peer-checked:bg-emerald-600 peer-checked:text-white peer-checked:border-emerald-600 inline-block">Baik</span></label>
+                        <label class="cursor-pointer"><input type="radio" name="chk_${pt.id}" value="tidak" class="peer sr-only"><span class="px-3 py-1 rounded-lg text-[11px] font-bold border border-slate-300 bg-white text-slate-600 peer-checked:bg-red-600 peer-checked:text-white peer-checked:border-red-600 inline-block">Tidak Baik</span></label>
+                    </div>
+                </div>
+            `).join('');
+            openModal('modal-inspect');
+        }
+
+        function openHistoryCardModal(code) {
+            const unit = units.find(u => u.code === code);
+            if (!unit) return;
+            const unitLogs = logs.filter(l => l.code === code).sort((a, b) => new Date(b.date) - new Date(a.date));
+            document.getElementById('history-card-body').innerHTML = `
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 flex justify-between items-center gap-3">
+                    <div>
+                        <span class="text-[11px] font-bold uppercase text-brand-red">${unit.floor}</span>
+                        <h4 class="text-xl font-black text-brand-dark">${unit.code}</h4>
+                        <p class="text-xs text-slate-600 font-medium">${unit.location}</p>
+                        <p class="text-[11px] text-slate-500 mt-1">${unit.media} ${unit.capacity} Kg • Exp: ${formatDateID(unit.expiry)}</p>
+                    </div>
+                    ${getStatusBadge(unit.status)}
+                </div>
+                <div class="space-y-2">
+                    <h5 class="text-xs font-bold uppercase text-slate-500">Riwayat (${unitLogs.length})</h5>
+                    ${unitLogs.length ? unitLogs.map(l => `
+                        <div class="border border-slate-200 rounded-xl p-3 bg-white space-y-1">
+                            <div class="flex justify-between items-center"><span class="text-xs font-bold">${formatDateTimeID(l.date)}</span>${getStatusBadge(l.status)}</div>
+                            <p class="text-[11px] text-slate-600">Petugas: <strong>${l.inspector}</strong> • Skor: <strong>${l.passedCount ?? 7}/7</strong></p>
+                            <p class="text-xs text-slate-700 bg-slate-50 p-2 rounded-lg">${l.notes || '-'}</p>
+                        </div>
+                    `).join('') : '<p class="text-xs text-slate-400 text-center py-4">Belum ada riwayat pemeriksaan.</p>'}
+                </div>
+            `;
+            document.getElementById('btn-inspect-from-history').onclick = () => { closeModal('modal-history-card'); openInspectModal(code); };
+            openModal('modal-history-card');
+        }
+
+        function handleSuccessfulScan(raw) {
+            const parsed = parseScannedCode(raw);
+            const matched = units.find(u => u.code.toUpperCase() === parsed);
+            if (!matched) {
+                showToast(`Kode "${parsed}" tidak ditemukan di daftar APAR.`, 'warning');
+                return false;
+            }
+            playBeep();
+            const box = document.getElementById('scanner-card-box');
+            box.classList.remove('scan-success-ring');
+            void box.offsetWidth;
+            box.classList.add('scan-success-ring');
+            showToast(`Terdeteksi: ${matched.code} (${matched.floor})`, 'success');
+            openInspectModal(matched.code);
+            return true;
+        }
+
+        async function startCameraScan() {
+            if (typeof Html5Qrcode === 'undefined') {
+                return showToast('Library scanner gagal dimuat. Gunakan upload gambar atau input manual.', 'warning');
+            }
+            await stopCameraScan();
+            const badge = document.getElementById('cam-status-badge');
+            badge.textContent = 'Meminta Izin...';
+            document.getElementById('qr-placeholder').classList.add('hidden');
+            document.getElementById('btn-start-cam').classList.add('hidden');
+            document.getElementById('btn-stop-cam').classList.remove('hidden');
+
+            const formats = typeof Html5QrcodeSupportedFormats !== 'undefined'
+                ? [Html5QrcodeSupportedFormats.QR_CODE, Html5QrcodeSupportedFormats.CODE_128, Html5QrcodeSupportedFormats.CODE_39, Html5QrcodeSupportedFormats.EAN_13]
+                : undefined;
+
+            qrScanner = new Html5Qrcode('qr-reader', { formatsToSupport: formats, verbose: false });
+            const cfg = { fps: 12, qrbox: { width: 230, height: 230 } };
+            const onOk = async (txt) => { await stopCameraScan(); handleSuccessfulScan(txt); };
+
+            try {
+                await qrScanner.start({ facingMode: 'environment' }, cfg, onOk, () => {});
+                badge.textContent = 'Kamera Aktif';
+                badge.className = 'text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500 text-white';
+            } catch (err) {
+                try {
+                    const cams = await Html5Qrcode.getCameras();
+                    if (cams && cams.length) {
+                        const cam = cams.find(c => /back|rear|belakang|environment/i.test(c.label)) || cams[cams.length - 1];
+                        await qrScanner.start(cam.id, cfg, onOk, () => {});
+                        badge.textContent = 'Kamera Aktif';
+                        badge.className = 'text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500 text-white';
+                    } else { throw new Error('No camera'); }
+                } catch (_) {
+                    await stopCameraScan();
+                    const fb = document.getElementById('cam-feedback-msg');
+                    fb.className = 'text-xs rounded-xl p-3 border font-medium bg-red-50 text-red-800 border-red-200';
+                    fb.innerHTML = 'Kamera tidak dapat diakses. Gunakan tombol <strong>Upload Gambar / Galeri</strong> atau input manual di bawah.';
+                    fb.classList.remove('hidden');
+                }
+            }
+        }
+
+        async function stopCameraScan() {
+            if (qrScanner) {
+                try { if (qrScanner.isScanning) await qrScanner.stop(); qrScanner.clear(); } catch (_) {}
+                qrScanner = null;
+            }
+            document.getElementById('qr-placeholder').classList.remove('hidden');
+            document.getElementById('btn-start-cam').classList.remove('hidden');
+            document.getElementById('btn-stop-cam').classList.add('hidden');
+            const badge = document.getElementById('cam-status-badge');
+            badge.textContent = 'Kamera Siap';
+            badge.className = 'text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-slate-700 text-slate-200';
+        }
+
+        async function scanImageFile(file) {
+            if (!file) return;
+            await stopCameraScan();
+            try {
+                const s = new Html5Qrcode('qr-file-reader-hidden', { verbose: false });
+                const txt = await s.scanFile(file, false);
+                s.clear();
+                handleSuccessfulScan(txt);
+            } catch (_) {
+                showToast('QR Code tidak terdeteksi pada gambar.', 'error');
+            }
+        }
+
+        function downloadStickerPng(code) {
+            const u = units.find(x => x.code === code);
+            if (!u) return;
+            const canvas = document.createElement('canvas');
+            canvas.width = 420; canvas.height = 520;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, 420, 520);
+            ctx.strokeStyle = '#0F172A'; ctx.lineWidth = 6; ctx.strokeRect(12, 12, 396, 496);
+            ctx.fillStyle = '#DC2626'; ctx.fillRect(24, 24, 372, 44);
+            ctx.fillStyle = '#FFFFFF'; ctx.font = 'bold 16px Inter, sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText('APAR GEDUNG DITJEN AHU', 210, 52);
+            ctx.fillStyle = '#0F172A'; ctx.font = '900 30px Inter, sans-serif'; ctx.fillText(u.code, 210, 106);
+            ctx.fillStyle = '#334155'; ctx.font = 'bold 16px Inter, sans-serif'; ctx.fillText(`${u.floor} • ${u.media} ${u.capacity} Kg`, 210, 132);
+            const img = new Image();
+            img.onload = () => {
+                ctx.drawImage(img, 70, 150, 280, 280);
+                ctx.fillStyle = '#475569'; ctx.font = '600 13px Inter, sans-serif'; ctx.fillText(u.location.slice(0, 40), 210, 454);
+                ctx.fillStyle = '#0F172A'; ctx.font = 'bold 12px Inter, sans-serif'; ctx.fillText('SCAN QR UNTUK CHECKLIST K3 DIGITAL', 210, 482);
+                const a = document.createElement('a');
+                a.download = `QR_APAR_${u.code}.png`;
+                a.href = canvas.toDataURL('image/png');
+                a.click();
+                showToast(`Stiker PNG ${u.code} diunduh.`, 'success');
+            };
+            img.src = generateQrDataUrl(getQrPayloadForUnit(u.code), 280);
+        }
+
+        function buildStickerHtml(u) {
+            const qrSrc = generateQrDataUrl(getQrPayloadForUnit(u.code), 220);
+            return `
+                <div style="border:2px solid #0F172A; border-radius:12px; padding:14px; text-align:center; background:#FFFFFF; break-inside:avoid;">
+                    <div style="background:#DC2626; color:#FFFFFF; font-size:10px; font-weight:800; padding:5px; border-radius:6px; margin-bottom:8px;">APAR GEDUNG DITJEN AHU</div>
+                    <div style="font-size:18px; font-weight:900; color:#0F172A;">${u.code}</div>
+                    <div style="font-size:11px; font-weight:700; color:#334155;">${u.floor}</div>
+                    <div style="font-size:9px; color:#475569; margin-bottom:8px;">${u.location}</div>
+                    <img src="${qrSrc}" alt="QR ${u.code}" style="width:150px; height:150px; margin:0 auto; display:block; border:1px solid #0F172A; border-radius:8px;" />
+                    <div style="font-size:10px; font-weight:700; color:#0F172A; margin-top:8px;">${u.media} ${u.capacity} Kg • Exp: ${formatDateID(u.expiry)}</div>
+                </div>
+            `;
+        }
+
+        function printSingleSticker(code) {
+            const u = units.find(x => x.code === code);
+            if (!u) return;
+            const area = document.getElementById('print-area');
+            area.innerHTML = `<div style="max-width:260px; margin:20px auto;">${buildStickerHtml(u)}</div>`;
+            area.classList.remove('hidden');
+            window.print();
+            area.classList.add('hidden');
+        }
+
+        function printAllStickers() {
+            const floor = document.getElementById('qr-filter-floor').value;
+            const list = floor === 'ALL' ? units : units.filter(u => u.floor === floor);
+            const area = document.getElementById('print-area');
+            area.innerHTML = `<div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:14px;">${list.map(buildStickerHtml).join('')}</div>`;
+            area.classList.remove('hidden');
+            window.print();
+            area.classList.add('hidden');
+        }
+
+        function exportCSV() {
+            const headers = ['Kode APAR', 'Lantai', 'Lokasi', 'Media', 'Kapasitas (Kg)', 'Kadaluarsa', 'Status', 'Inspeksi Terakhir', 'Petugas'];
+            const rows = units.map(u => [`"${u.code}"`, `"${u.floor}"`, `"${u.location.replace(/"/g, '""')}"`, `"${u.media}"`, u.capacity, `"${u.expiry}"`, `"${u.status}"`, `"${u.lastInspected ? formatDateTimeID(u.lastInspected) : '-'}"`, `"${u.lastInspector || '-'}"`].join(','));
+            const blob = new Blob(['\uFEFF' + [headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `Laporan_APAR_Ditjen_AHU_${new Date().toISOString().slice(0, 10)}.csv`;
+            a.click();
+            showToast('File CSV berhasil diunduh.', 'success');
+        }
+
+        function backupJSON() {
+            const payload = { version: 1, exportedAt: new Date().toISOString(), units, logs, officer, appSettings };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `Backup_APAR_Ditjen_AHU_${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            showToast('Backup JSON berhasil diunduh.', 'success');
+        }
+
+        function restoreJSON(file) {
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                try {
+                    const data = JSON.parse(reader.result);
+                    if (!Array.isArray(data.units) || !Array.isArray(data.logs)) throw new Error('Format tidak valid');
+                    units = data.units;
+                    logs = data.logs;
+                    if (data.officer) officer = data.officer;
+                    if (data.appSettings) appSettings = data.appSettings;
+                    saveState();
+                    renderAll();
+                    showToast('Data berhasil dipulihkan dari file JSON.', 'success');
+                } catch (_) {
+                    showToast('File JSON tidak valid atau rusak.', 'error');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function printMonthlyReport() {
+            const area = document.getElementById('print-area');
+            area.innerHTML = `
+                <div style="font-family:Inter,sans-serif;">
+                    <h1 style="font-size:18px; font-weight:800; margin:0 0 4px 0;">LAPORAN INSPEKSI APAR GEDUNG DITJEN AHU</h1>
+                    <p style="font-size:11px; color:#475569; margin:0 0 12px 0;">Total Unit: ${units.length} • Dicetak: ${formatDateTimeID(new Date().toISOString())}</p>
+                    <table style="width:100%; border-collapse:collapse; font-size:11px;">
+                        <thead><tr style="background:#f1f5f9;">
+                            <th style="border:1px solid #cbd5e1; padding:6px;">No</th><th style="border:1px solid #cbd5e1; padding:6px;">Kode</th><th style="border:1px solid #cbd5e1; padding:6px;">Lokasi</th><th style="border:1px solid #cbd5e1; padding:6px;">Media</th><th style="border:1px solid #cbd5e1; padding:6px;">Exp</th><th style="border:1px solid #cbd5e1; padding:6px;">Status</th><th style="border:1px solid #cbd5e1; padding:6px;">Terakhir</th>
+                        </tr></thead>
+                        <tbody>${units.map((u, i) => `
+                            <tr>
+                                <td style="border:1px solid #cbd5e1; padding:5px; text-align:center;">${i + 1}</td>
+                                <td style="border:1px solid #cbd5e1; padding:5px; font-weight:bold;">${u.code}</td>
+                                <td style="border:1px solid #cbd5e1; padding:5px;">${u.floor} - ${u.location}</td>
+                                <td style="border:1px solid #cbd5e1; padding:5px;">${u.media} ${u.capacity} Kg</td>
+                                <td style="border:1px solid #cbd5e1; padding:5px;">${formatDateID(u.expiry)}</td>
+                                <td style="border:1px solid #cbd5e1; padding:5px; font-weight:bold;">${u.status}</td>
+                                <td style="border:1px solid #cbd5e1; padding:5px;">${u.lastInspected ? formatDateTimeID(u.lastInspected) : '-'}</td>
+                            </tr>
+                        `).join('')}</tbody>
+                    </table>
+                </div>
+            `;
+            area.classList.remove('hidden');
+            window.print();
+            area.classList.add('hidden');
+        }
+
+        function bindEvents() {
+            document.querySelectorAll('.nav-tab-btn').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+            document.getElementById('btn-quick-scan').addEventListener('click', () => switchTab('scanner'));
+            document.querySelectorAll('[data-close-modal]').forEach(btn => btn.addEventListener('click', () => closeModal(btn.dataset.closeModal)));
+
+            document.getElementById('btn-open-url-settings').addEventListener('click', () => {
+                document.getElementById('settings-qr-mode').value = appSettings.qrMode;
+                document.getElementById('settings-base-url').value = appSettings.baseUrl || detectCurrentBaseUrl();
+                openModal('modal-url-settings');
+            });
+            document.getElementById('btn-detect-current-url').addEventListener('click', () => {
+                const detected = detectCurrentBaseUrl();
+                if (detected) {
+                    document.getElementById('settings-base-url').value = detected;
+                    showToast('URL halaman saat ini berhasil dideteksi.', 'info');
+                } else {
+                    showToast('Sedang dibuka secara lokal (file://). Masukkan URL GitHub Pages Anda secara manual.', 'warning');
+                }
+            });
+            document.getElementById('form-url-settings').addEventListener('submit', (e) => {
+                e.preventDefault();
+                appSettings.qrMode = document.getElementById('settings-qr-mode').value;
+                appSettings.baseUrl = document.getElementById('settings-base-url').value.trim();
+                saveState();
+                Object.keys(qrDataUrlCache).forEach(k => delete qrDataUrlCache[k]);
+                renderAll();
+                closeModal('modal-url-settings');
+                showToast('Pengaturan URL GitHub Pages disimpan. QR Code diperbarui.', 'success');
+            });
+
+            document.getElementById('btn-open-profile').addEventListener('click', () => {
+                document.getElementById('profile-name').value = officer.name;
+                document.getElementById('profile-role').value = officer.role;
+                openModal('modal-profile');
+            });
+            document.getElementById('form-profile').addEventListener('submit', (e) => {
+                e.preventDefault();
+                officer = { name: document.getElementById('profile-name').value.trim() || 'Petugas K3', role: document.getElementById('profile-role').value.trim() || 'Tim K3 Gedung' };
+                saveState(); renderAll(); closeModal('modal-profile');
+                showToast('Profil petugas diperbarui.', 'success');
+            });
+
+            document.getElementById('dash-filter-floor').addEventListener('change', renderDashboardGrid);
+            document.getElementById('dash-filter-status').addEventListener('change', renderDashboardGrid);
+            document.getElementById('dash-search').addEventListener('input', renderDashboardGrid);
+            document.getElementById('qr-filter-floor').addEventListener('change', renderStickersGrid);
+            document.getElementById('btn-print-all-stickers').addEventListener('click', printAllStickers);
+            document.getElementById('hist-filter-floor').addEventListener('change', renderHistoryTable);
+            document.getElementById('btn-export-csv').addEventListener('click', exportCSV);
+            document.getElementById('btn-backup-json').addEventListener('click', backupJSON);
+            document.getElementById('restore-json-input').addEventListener('change', (e) => {
+                if (e.target.files && e.target.files[0]) restoreJSON(e.target.files[0]);
+                e.target.value = '';
+            });
+            document.getElementById('btn-print-report').addEventListener('click', printMonthlyReport);
+
+            document.getElementById('btn-start-cam').addEventListener('click', startCameraScan);
+            document.getElementById('btn-stop-cam').addEventListener('click', stopCameraScan);
+            document.getElementById('qr-file-input').addEventListener('change', (e) => {
+                if (e.target.files && e.target.files[0]) scanImageFile(e.target.files[0]);
+                e.target.value = '';
+            });
+            document.getElementById('form-manual-scan').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const val = document.getElementById('manual-scan-input').value.trim();
+                if (val && handleSuccessfulScan(val)) document.getElementById('manual-scan-input').value = '';
+            });
+            document.getElementById('btn-sim-scan').addEventListener('click', () => handleSuccessfulScan(document.getElementById('sim-scan-select').value));
+
+            document.getElementById('btn-add-unit').addEventListener('click', () => {
+                document.getElementById('unit-form-title').textContent = 'Tambah Unit APAR Baru';
+                document.getElementById('unit-edit-mode').value = 'add';
+                document.getElementById('unit-code').value = ''; document.getElementById('unit-code').disabled = false;
+                document.getElementById('unit-location').value = '';
+                openModal('modal-unit-form');
+            });
+
+            document.addEventListener('click', (e) => {
+                const btn = e.target.closest('[data-action]');
+                if (!btn) return;
+                const { action, code } = btn.dataset;
+                if (action === 'inspect') openInspectModal(code);
+                if (action === 'history') openHistoryCardModal(code);
+                if (action === 'download-qr') downloadStickerPng(code);
+                if (action === 'print-sticker') printSingleSticker(code);
+                if (action === 'edit-unit') {
+                    const u = units.find(x => x.code === code);
+                    if (!u) return;
+                    document.getElementById('unit-form-title').textContent = `Edit Unit ${u.code}`;
+                    document.getElementById('unit-edit-mode').value = 'edit';
+                    document.getElementById('unit-code').value = u.code; document.getElementById('unit-code').disabled = true;
+                    document.getElementById('unit-floor').value = u.floor;
+                    document.getElementById('unit-location').value = u.location;
+                    document.getElementById('unit-media').value = u.media;
+                    document.getElementById('unit-capacity').value = u.capacity;
+                    document.getElementById('unit-expiry').value = u.expiry;
+                    document.getElementById('unit-status').value = u.status;
+                    openModal('modal-unit-form');
+                }
+                if (action === 'delete-unit') {
+                    deleteTargetCode = code;
+                    document.getElementById('delete-unit-label').textContent = code;
+                    openModal('modal-delete');
+                }
+            });
+
+            document.getElementById('btn-mark-all-good').addEventListener('click', () => {
+                CHECKLIST_POINTS.forEach(pt => {
+                    const r = document.querySelector(`input[name="chk_${pt.id}"][value="baik"]`);
+                    if (r) r.checked = true;
+                });
+                document.getElementById('inspect-status').value = 'Baik';
+            });
+
+            document.getElementById('form-inspect').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const code = document.getElementById('inspect-unit-code').value;
+                const idx = units.findIndex(u => u.code === code);
+                if (idx === -1) return;
+                let passedCount = 0;
+                CHECKLIST_POINTS.forEach(pt => {
+                    const s = document.querySelector(`input[name="chk_${pt.id}"]:checked`);
+                    if (s && s.value === 'baik') passedCount++;
+                });
+                const nowIso = new Date().toISOString().slice(0, 16);
+                const inspector = document.getElementById('inspect-officer').value.trim() || officer.name;
+                const status = document.getElementById('inspect-status').value;
+                const notes = document.getElementById('inspect-notes').value.trim() || 'Pemeriksaan rutin selesai.';
+                units[idx].status = status; units[idx].lastInspected = nowIso; units[idx].lastInspector = inspector;
+                logs.unshift({ id: 'LOG-' + Date.now(), date: nowIso, code: units[idx].code, floor: units[idx].floor, location: units[idx].location, inspector, status, passedCount, notes });
+                saveState(); closeModal('modal-inspect'); renderAll();
+                showToast(`Inspeksi ${code} berhasil disimpan.`, 'success');
+            });
+
+            document.getElementById('form-unit').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const mode = document.getElementById('unit-edit-mode').value;
+                const code = document.getElementById('unit-code').value.trim().toUpperCase();
+                if (mode === 'add' && units.some(u => u.code === code)) return showToast(`Kode "${code}" sudah ada.`, 'error');
+                const payload = {
+                    code,
+                    floor: document.getElementById('unit-floor').value,
+                    location: document.getElementById('unit-location').value.trim(),
+                    media: document.getElementById('unit-media').value,
+                    capacity: Number(document.getElementById('unit-capacity').value) || 6,
+                    expiry: document.getElementById('unit-expiry').value,
+                    status: document.getElementById('unit-status').value,
+                    lastInspected: mode === 'edit' ? (units.find(u => u.code === code)?.lastInspected || '') : '',
+                    lastInspector: mode === 'edit' ? (units.find(u => u.code === code)?.lastInspector || '-') : '-',
+                };
+                if (mode === 'add') units.push(payload);
+                else units[units.findIndex(u => u.code === code)] = payload;
+                units.sort((a, b) => a.code.localeCompare(b.code));
+                saveState(); closeModal('modal-unit-form'); renderAll();
+                showToast(`Unit ${code} disimpan.`, 'success');
+            });
+
+            document.getElementById('btn-confirm-delete').addEventListener('click', () => {
+                if (!deleteTargetCode) return;
+                units = units.filter(u => u.code !== deleteTargetCode);
+                deleteTargetCode = null;
+                saveState(); closeModal('modal-delete'); renderAll();
+                showToast('Unit berhasil dihapus.', 'info');
+            });
+        }
+
+        // AUTO-OPEN FORM INSPEKSI DARI DEEP LINK (?id=AHU-B1-01)
+        function handleInitialDeepLink() {
+            const params = new URLSearchParams(window.location.search);
+            const targetId = params.get('id') || params.get('code') || params.get('apar');
+            if (!targetId) return;
+            const parsed = parseScannedCode(targetId);
+            const matched = units.find(u => u.code.toUpperCase() === parsed);
+            if (matched) {
+                showToast(`Membuka form inspeksi ${matched.code} dari QR Link.`, 'info');
+                openInspectModal(matched.code);
+            } else {
+                showToast(`Parameter QR "${parsed}" tidak ditemukan di daftar APAR.`, 'warning');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            bindEvents();
+            renderAll();
+            handleInitialDeepLink();
+        });
+    </script>
+</body>
+</html>
